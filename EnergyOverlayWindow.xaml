@@ -1,0 +1,33 @@
+<Window x:Class="DesktopTCPet.EnergyOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Meditation Energy"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStyle="None">
+    <Canvas x:Name="Stage" IsHitTestVisible="False">
+        <Canvas.Resources>
+            <RadialGradientBrush x:Key="GoldWave">
+                <GradientStop Color="#00FFFFFF" Offset="0.45" />
+                <GradientStop Color="#90FFF5A8" Offset="0.62" />
+                <GradientStop Color="#32FF7B35" Offset="0.74" />
+                <GradientStop Color="#00FFFFFF" Offset="1" />
+            </RadialGradientBrush>
+            <RadialGradientBrush x:Key="CenterGlow">
+                <GradientStop Color="#FFFFFFFF" Offset="0" />
+                <GradientStop Color="#FFFFF2A1" Offset="0.28" />
+                <GradientStop Color="#90FF6D35" Offset="0.62" />
+                <GradientStop Color="#00FF6D35" Offset="1" />
+            </RadialGradientBrush>
+        </Canvas.Resources>
+
+        <Ellipse x:Name="AmbientGlow" Fill="{StaticResource CenterGlow}" Opacity="0.92" IsHitTestVisible="False" />
+        <Ellipse x:Name="WaveOne" Fill="{StaticResource GoldWave}" Opacity="0.0" IsHitTestVisible="False" />
+        <Ellipse x:Name="WaveTwo" Fill="{StaticResource GoldWave}" Opacity="0.0" IsHitTestVisible="False" />
+        <Ellipse x:Name="WaveThree" Fill="{StaticResource GoldWave}" Opacity="0.0" IsHitTestVisible="False" />
+        <Ellipse x:Name="BreathHalo" Fill="{StaticResource CenterGlow}" Opacity="0.72" IsHitTestVisible="False" />
+    </Canvas>
+</Window>
