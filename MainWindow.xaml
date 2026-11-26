@@ -127,6 +127,56 @@
             </Ellipse>
         </Grid>
 
+        <!-- Body-care scenes: a glass of water, a guiding light for the eyes, sparkles -->
+        <Canvas x:Name="CareLayer" IsHitTestVisible="False">
+            <Canvas x:Name="Glass" Width="34" Height="46" Canvas.Left="204" Canvas.Top="249" Opacity="0">
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="GlassScale" CenterX="17" CenterY="46" ScaleX="0" ScaleY="0" />
+                        <RotateTransform x:Name="GlassTilt" CenterX="3" CenterY="3" />
+                        <TranslateTransform x:Name="GlassMove" />
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+                <!-- shadow on the "table" -->
+                <Ellipse Width="30" Height="5" Canvas.Left="2" Canvas.Top="44" Fill="#223A1B12" />
+                <Path x:Name="GlassWater" Clip="M1.6,1.6 L32.4,1.6 L28.9,43.6 Q28.6,45 27,45 L7,45 Q5.4,45 5.1,43.6 Z">
+                    <Path.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#D08ED3F2" Offset="0" />
+                            <GradientStop Color="#E04A9FD8" Offset="1" />
+                        </LinearGradientBrush>
+                    </Path.Fill>
+                </Path>
+                <Ellipse x:Name="GlassBub1" Width="3" Height="3" Fill="#CCFFFFFF" />
+                <Ellipse x:Name="GlassBub2" Width="2.2" Height="2.2" Fill="#CCFFFFFF" />
+                <Ellipse x:Name="GlassBub3" Width="2.6" Height="2.6" Fill="#CCFFFFFF" />
+                <Path Data="M1,1 L33,1 L29.5,44 Q29.1,46 27,46 L7,46 Q4.9,46 4.5,44 Z" Fill="#30FFFFFF"
+                      Stroke="#B07FA9C2" StrokeThickness="1.4" StrokeLineJoin="Round" />
+                <Path Data="M6.5,6 L9,38" Stroke="#B0FFFFFF" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                <Path Data="M1,1 L33,1" Stroke="#D0FFFFFF" StrokeThickness="1.2" />
+            </Canvas>
+
+            <!-- A small light the eyes can follow -->
+            <Ellipse x:Name="GuideStar" Width="22" Height="22" Opacity="0" Canvas.Left="0" Canvas.Top="0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#FFFFFFFF" Offset="0" />
+                        <GradientStop Color="#FFFFF0B0" Offset="0.3" />
+                        <GradientStop Color="#88FFB040" Offset="0.65" />
+                        <GradientStop Color="#00FF9040" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="GuideStarScale" CenterX="11" CenterY="11" />
+                        <TranslateTransform x:Name="GuideStarMove" />
+                    </TransformGroup>
+                </Ellipse.RenderTransform>
+            </Ellipse>
+
+            <Canvas x:Name="Particles" />
+        </Canvas>
+
         <!-- Speech bubble -->
         <StackPanel x:Name="BubbleHost"
                     VerticalAlignment="Bottom"
@@ -159,6 +209,19 @@
                                LineHeight="19"
                                TextWrapping="Wrap"
                                TextAlignment="Center" />
+                    <StackPanel x:Name="DropRow" Orientation="Horizontal" HorizontalAlignment="Center"
+                                Margin="0,7,0,1" Visibility="Collapsed" />
+                    <Border x:Name="ProgressTrack" Height="4" CornerRadius="2" Background="{StaticResource PeachSoftBrush}"
+                            Margin="4,9,4,2" Visibility="Collapsed" MinWidth="150">
+                        <Border x:Name="ProgressFill" CornerRadius="2" HorizontalAlignment="Left" Width="0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#FFFFB070" Offset="0" />
+                                    <GradientStop Color="#FFE8552E" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                    </Border>
                     <StackPanel x:Name="BubbleActions" Orientation="Horizontal" HorizontalAlignment="Center"
                                 Margin="0,9,0,1" Visibility="Collapsed">
                         <Button x:Name="OfferBeginButton" Style="{StaticResource BubblePrimary}" Click="OfferBegin_Click" />

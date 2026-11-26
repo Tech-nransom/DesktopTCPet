@@ -50,7 +50,7 @@ public sealed class PetStateStore
         _state.Care ??= new CareSettings();
         _state.Care.Water ??= new CareNudge(true, 60);
         _state.Care.Eyes ??= new CareNudge(true, 30);
-        _state.Care.Stretch ??= new CareNudge(false, 60);
+        _state.Care.Stretch ??= new CareNudge(true, 45);
         foreach (CareNudge nudge in new[] { _state.Care.Water, _state.Care.Eyes, _state.Care.Stretch })
         {
             nudge.Minutes = Math.Clamp(nudge.Minutes, 10, 240);

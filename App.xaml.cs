@@ -52,6 +52,8 @@ public partial class App : System.Windows.Application
         _stateStore = new PetStateStore();
         PetState state = _stateStore.Load();
         L.Lang = state.Language == "hi" ? "hi" : "en";
+        SoundFx.Enabled = state.SoundEffects;
+        Task.Run(SoundFx.Warm);
         var chart = new ChartStore();
 
         _mainWindow = new MainWindow(state, _stateStore, chart);

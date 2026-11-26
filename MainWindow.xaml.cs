@@ -97,10 +97,6 @@ public partial class MainWindow : Window
     private bool _bubbleShown;
     private string? _lastPetLine;
 
-    // Eye rest countdown
-    private readonly DispatcherTimer _eyeRestTimer;
-    private int _eyeRestLeft;
-
     private sealed record PauseOffer(string Text, string BeginLabel, Action Begin, int AutoStartSeconds, double Chime = 0.35, int LaterMinutes = 5);
 
     public MainWindow(PetState state, PetStateStore stateStore, ChartStore chart)
@@ -124,9 +120,6 @@ public partial class MainWindow : Window
         _offerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _offerTimer.Tick += (_, _) => OfferTick();
 
-        _eyeRestTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _eyeRestTimer.Tick += (_, _) => EyeRestTick();
-
         Root.ContextMenuOpening += (_, _) => BuildMenu();
         PreviewKeyDown += (_, e) =>
         {
@@ -142,7 +135,7 @@ public partial class MainWindow : Window
 
     public bool IsMeditating => _isMeditating;
 
-    public bool HasPendingOffer => _offer is not null || _eyeRestLeft > 0;
+    public bool HasPendingOffer => _offer is not null || SceneBusy;
 
     /// <summary>When the pet last asked something; nudges keep a little distance from each other.</summary>
     public DateTime LastOfferUtc { get; private set; } = DateTime.MinValue;
@@ -157,6 +150,31 @@ public partial class MainWindow : Window
 
         bool firstRun = _state.Progress.BreaksReminded == 0 && _state.CustomReminders.Count == 0;
         Say(L.T(firstRun ? "greet_hint" : "greet"), firstRun ? 7 : 3);
+
+#if DEBUG
+        // Debug builds: TCPET_DEMO=1 plays the body-care scenes one after another, for checking animations.
+        if (Environment.GetEnvironmentVariable("TCPET_DEMO") == "1")
+        {
+            (double At, Action Run)[] steps =
+            [
+                (2, () => OfferCare(CareKind.Water)),
+                (5, StartDrinking),
+                (11, StartEyeExercise),
+                (49, StartStretch),
+                (75, StartBreathing)
+            ];
+            foreach ((double at, Action run) in steps)
+            {
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(at) };
+                timer.Tick += (_, _) =>
+                {
+                    timer.Stop();
+                    run();
+                };
+                timer.Start();
+            }
+        }
+#endif
     }
 
     #region Public API used by tray and reminders
@@ -177,7 +195,7 @@ public partial class MainWindow : Window
     {
         EndMeditation(completed: false);
         ClearOffer();
-        StopEyeRest();
+        CancelScene();
         HideBubble();
         PersistPosition();
         Hide();
@@ -197,7 +215,7 @@ public partial class MainWindow : Window
 
     public void Say(string message, double? seconds = null)
     {
-        if (_offer is not null || _eyeRestLeft > 0)
+        if (_offer is not null || SceneBusy)
         {
             return;
         }
@@ -231,95 +249,6 @@ public partial class MainWindow : Window
 
     public void StartFreeMeditation(bool withMusic) =>
         StartMeditation(new MeditationRequest(SessionKind.Free, _state.MeditationMinutes, withMusic, _state.MeditationMusicPath, null));
-
-    public void OfferCare(CareKind kind)
-    {
-        if (_isMeditating)
-        {
-            return;
-        }
-
-        PauseOffer offer = kind switch
-        {
-            CareKind.Water => new PauseOffer(Thoughts.Care(kind), L.T("care_done"), () => CareDone(CareKind.Water), 0, 0.22, 10),
-            CareKind.Eyes => new PauseOffer(Thoughts.Care(kind), L.T("care_eyes_start"), StartEyeRest, 0, 0.22, 10),
-            _ => new PauseOffer(Thoughts.Care(kind), L.T("care_done"), () => CareDone(CareKind.Stretch), 0, 0.22, 10)
-        };
-        ShowOffer(offer);
-    }
-
-    /// <summary>Do a care nudge now, from the menu.</summary>
-    public void DoCareNow(CareKind kind)
-    {
-        _reminders?.ResetCare(kind);
-        if (kind == CareKind.Eyes)
-        {
-            ClearOffer();
-            StartEyeRest();
-        }
-        else
-        {
-            CareDone(kind);
-        }
-    }
-
-    private void CareDone(CareKind kind)
-    {
-        _reminders?.ResetCare(kind);
-        _chart.CareDone(kind);
-        _squashVel -= 1.2;
-        _liftVel = -160;
-        Say(kind switch
-        {
-            CareKind.Water => L.F("care_water_thanks", _chart.Today.Water),
-            CareKind.Eyes => L.T("care_eyes_thanks"),
-            _ => L.T("care_stretch_thanks")
-        }, 3.5);
-    }
-
-    private void StartEyeRest()
-    {
-        if (_isMeditating)
-        {
-            return;
-        }
-
-        if (!IsVisible)
-        {
-            Show();
-        }
-
-        _eyeRestLeft = 20;
-        _bubbleTimer.Stop();
-        ShowBubble(L.F("care_eyes_count", _eyeRestLeft), withActions: false);
-        _eyeRestTimer.Start();
-    }
-
-    private void EyeRestTick()
-    {
-        _eyeRestLeft--;
-        if (_eyeRestLeft > 0)
-        {
-            BubbleText.Text = L.F("care_eyes_count", _eyeRestLeft);
-            return;
-        }
-
-        _eyeRestTimer.Stop();
-        _music.PlayChime(0.2);
-        CareDone(CareKind.Eyes);
-    }
-
-    private void StopEyeRest()
-    {
-        if (_eyeRestLeft <= 0)
-        {
-            return;
-        }
-
-        _eyeRestLeft = 0;
-        _eyeRestTimer.Stop();
-        HideBubble();
-    }
 
     public void NotifyCustomReminder(CustomReminder reminder, bool quiet)
     {
@@ -442,6 +371,7 @@ public partial class MainWindow : Window
         }
 
         _time += dt;
+        UpdateCare(dt);
 
         if (now >= _idleCheckAt)
         {
@@ -450,24 +380,24 @@ public partial class MainWindow : Window
         }
 
         _medBlend = Ease(_medBlend, _isMeditating ? 1 : 0, _isMeditating ? 1.5 : 2.4, dt);
-        bool sleepy = !_isMeditating && !_hovering && _offer is null && _userIdle > TimeSpan.FromMinutes(3);
+        bool sleepy = !_isMeditating && !_hovering && _offer is null && _scene == Scene.None && _userIdle > TimeSpan.FromMinutes(3);
         _sleep = Ease(_sleep, sleepy ? 1 : 0, sleepy ? 0.8 : 4, dt);
         _hover = Ease(_hover, _hovering && !_isMeditating ? 1 : 0, 10, dt);
 
         Spring(ref _squash, ref _squashVel, _squashTarget, 260, 12, dt);
-        Spring(ref _lift, ref _liftVel, 0, 150, 9, dt);
+        Spring(ref _lift, ref _liftVel, _poseLift, 150, 9, dt);
 
         double vx = dt > 0 ? (Left - _prevLeft) / dt : 0;
         _prevLeft = Left;
         double sway = Math.Sin(_time * 0.9) * 1.1 * (1 - _medBlend) * (1 - _sleep * 0.7);
-        Spring(ref _tilt, ref _tiltVel, Math.Clamp(vx * 0.01, -9, 9) + sway, 90, 10, dt);
+        Spring(ref _tilt, ref _tiltVel, Math.Clamp(vx * 0.01, -9, 9) + sway + _poseTilt, 90, 10, dt);
 
         double breath = Math.Sin(_time * Math.PI * 2 / 4.8);
         double breathAmp = 0.010 + _sleep * 0.014;
         double shrink = 1 - _medBlend * 0.9;
         double hoverScale = 1 + _hover * 0.045;
-        PetScale.ScaleX = shrink * hoverScale * (1 - _squash * 0.6) * (1 - breath * breathAmp * 0.5);
-        PetScale.ScaleY = shrink * hoverScale * (1 + _squash) * (1 + breath * breathAmp);
+        PetScale.ScaleX = shrink * hoverScale * _poseSX * (1 - _squash * 0.6) * (1 - breath * breathAmp * 0.5);
+        PetScale.ScaleY = shrink * hoverScale * _poseSY * (1 + _squash) * (1 + breath * breathAmp);
         PetTilt.Angle = _tilt;
         PetLift.Y = _lift;
         PetVisual.Opacity = 1 - _medBlend * 0.96;
@@ -526,7 +456,11 @@ public partial class MainWindow : Window
         }
 
         Vector target;
-        if (now - _cursorMovedAt > 5)
+        if (_pupilOverride is Vector guided)
+        {
+            target = guided;
+        }
+        else if (now - _cursorMovedAt > 5)
         {
             // Cursor resting: let the eyes wander a little on their own.
             if (now >= _nextWander)
@@ -556,6 +490,12 @@ public partial class MainWindow : Window
         LeftPupilShift.Y = _pupil.Y;
         RightPupilShift.X = _pupil.X;
         RightPupilShift.Y = _pupil.Y;
+
+        if (_blinkOverride is double eyelid)
+        {
+            EyeBlink.ScaleY = eyelid;
+            return;
+        }
 
         double blink = 1;
         if (_blinkStart < 0 && now >= _nextBlink)
@@ -606,7 +546,7 @@ public partial class MainWindow : Window
     public void StartMeditation(MeditationRequest request)
     {
         ClearOffer();
-        StopEyeRest();
+        CancelScene();
         if (!IsVisible)
         {
             Show();
@@ -783,6 +723,8 @@ public partial class MainWindow : Window
         _bubbleVersion++;
         BubbleText.Text = text;
         BubbleActions.Visibility = withActions ? Visibility.Visible : Visibility.Collapsed;
+        DropRow.Visibility = Visibility.Collapsed;
+        ProgressTrack.Visibility = Visibility.Collapsed;
         BubbleHost.Visibility = Visibility.Visible;
 
         var pop = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut };
@@ -897,6 +839,11 @@ public partial class MainWindow : Window
 
     private void ClearOffer()
     {
+        if (_scene == Scene.WaterOffer)
+        {
+            EndScene();
+        }
+
         _offer = null;
         _offerTimer.Stop();
         BubbleActions.Visibility = Visibility.Collapsed;
@@ -965,6 +912,12 @@ public partial class MainWindow : Window
                 Say(L.T("med_double_click"), 3);
             }
 
+            return;
+        }
+
+        if (SceneBusy && e.ClickCount >= 2)
+        {
+            CancelScene();
             return;
         }
 
@@ -1090,6 +1043,8 @@ public partial class MainWindow : Window
         care.Items.Add(CareMenu(CareKind.Water, "menu_water", "menu_water_now", "", [30, 45, 60, 90]));
         care.Items.Add(CareMenu(CareKind.Eyes, "menu_eyes", "menu_eyes_now", "", [20, 30, 45, 60]));
         care.Items.Add(CareMenu(CareKind.Stretch, "menu_stretch", "menu_stretch_now", "", [30, 45, 60, 90]));
+        care.Items.Add(new Separator());
+        care.Items.Add(Item(L.T("menu_breathe"), "", StartBreathing));
         items.Add(care);
 
         MenuItem quiet = Item(L.T("menu_quiet"), "");
@@ -1124,6 +1079,14 @@ public partial class MainWindow : Window
             _state.GuidedThoughts = !_state.GuidedThoughts;
             _stateStore.Save();
             Say(L.T(_state.GuidedThoughts ? "thoughts_on" : "thoughts_off"));
+        }));
+
+        items.Add(Check(L.T("menu_sounds"), _state.SoundEffects, () =>
+        {
+            _state.SoundEffects = !_state.SoundEffects;
+            SoundFx.Enabled = _state.SoundEffects;
+            _stateStore.Save();
+            SoundFx.Play(Fx.Pop);
         }));
 
         MenuItem language = Item(L.T("menu_language"), "");
@@ -1248,6 +1211,7 @@ public partial class MainWindow : Window
         CenterLight.Margin = MeditationHitArea.Margin = new Thickness(0, 12 * r, 0, 0);
         // Keep the bubble just above the pet's head: stage margin + half the stage + half the pet.
         BubbleHost.Margin = new Thickness(0, 0, 0, 6 + 100 + 178 * s / 2 - 5);
+        PlaceGlass(s);
 
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {

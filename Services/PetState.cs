@@ -26,6 +26,8 @@ public sealed class PetState
     /// <summary>No pauses or nudges between 10 PM and 6 AM (Amrit Vela and fixed reminders still run).</summary>
     public bool QuietAtNight { get; set; } = true;
 
+    public bool SoundEffects { get; set; } = true;
+
     /// <summary>small / medium / large</summary>
     public string PetSize { get; set; } = "medium";
 
@@ -65,7 +67,8 @@ public sealed class CareSettings
 {
     public CareNudge Water { get; set; } = new(true, 60);
     public CareNudge Eyes { get; set; } = new(true, 30);
-    public CareNudge Stretch { get; set; } = new(false, 60);
+    // Breaking up sitting every 30–45 min with light movement is better supported than standing alone.
+    public CareNudge Stretch { get; set; } = new(true, 45);
 
     public CareNudge For(CareKind kind) => kind switch
     {
