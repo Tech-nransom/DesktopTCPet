@@ -1,136 +1,174 @@
 <Window x:Class="DesktopTCPet.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
         Title="Desktop TCPet"
-        Width="260"
-        Height="294"
+        Width="280"
+        Height="330"
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
+        ShowActivated="False"
         Topmost="True"
         WindowStyle="None"
-        MouseLeftButtonDown="Window_MouseLeftButtonDown"
-        MouseRightButtonUp="Window_MouseRightButtonUp">
-    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+        FontFamily="{StaticResource UiFont}">
+    <Grid x:Name="Root">
         <Grid.ContextMenu>
-            <ContextMenu Opened="PetMenu_Opened">
-                <MenuItem Header="Start meditation with music" Click="StartMeditationWithMusic_Click" />
-                <MenuItem Header="Start animation only" Click="StartMeditationAnimationOnly_Click" />
-                <MenuItem Header="Stop meditation" Click="StopMeditation_Click" />
-                <Separator />
-                <MenuItem Header="Choose meditation music..." Click="ChooseMusic_Click" />
-                <MenuItem x:Name="PlayMusicOnBreakMenuItem"
-                          Header="Play selected music on breaks"
-                          IsCheckable="True"
-                          Checked="PlayMusicOnBreak_Changed"
-                          Unchecked="PlayMusicOnBreak_Changed" />
-                <MenuItem Header="Play / pause music now" Click="PlayPauseMusic_Click" />
-                <Separator />
-                <MenuItem Header="Custom reminders..." Click="CustomReminders_Click" />
-                <MenuItem Header="Take break now" Click="TakeBreakNow_Click" />
-                <MenuItem Header="Snooze break 5 minutes" Click="SnoozeFive_Click" />
-                <MenuItem Header="Snooze break 15 minutes" Click="SnoozeFifteen_Click" />
-                <MenuItem x:Name="BreakRemindersMenuItem"
-                          Header="Break reminders enabled"
-                          IsCheckable="True"
-                          Checked="BreakReminders_Changed"
-                          Unchecked="BreakReminders_Changed" />
-                <MenuItem Header="Break interval">
-                    <MenuItem Header="25 minutes" Click="SetInterval25_Click" />
-                    <MenuItem Header="45 minutes" Click="SetInterval45_Click" />
-                    <MenuItem Header="60 minutes" Click="SetInterval60_Click" />
-                </MenuItem>
-                <Separator />
-                <MenuItem Header="Hide pet" Click="HidePet_Click" />
-                <MenuItem Header="Exit" Click="Exit_Click" />
-            </ContextMenu>
+            <ContextMenu x:Name="PetMenu" />
         </Grid.ContextMenu>
 
-        <Grid.RenderTransform>
-            <TransformGroup>
-                <ScaleTransform x:Name="BodyScale" ScaleX="1" ScaleY="1" />
-                <RotateTransform x:Name="BodyTilt" Angle="0" />
-            </TransformGroup>
-        </Grid.RenderTransform>
+        <!-- The pet sits in the lower part; the bubble floats above it. -->
+        <Grid x:Name="Stage" Height="200" VerticalAlignment="Bottom" Margin="0,0,0,6">
+            <Ellipse x:Name="Shadow" Width="92" Height="16" VerticalAlignment="Bottom" Margin="0,0,0,14"
+                     IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#383A1B12" Offset="0" />
+                        <GradientStop Color="#183A1B12" Offset="0.55" />
+                        <GradientStop Color="#003A1B12" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.RenderTransform>
+                    <ScaleTransform x:Name="ShadowScale" />
+                </Ellipse.RenderTransform>
+            </Ellipse>
 
-        <Ellipse x:Name="CenterLight"
-                 Width="11"
-                 Height="11"
-                 Fill="#F8FFF6B8"
-                 Opacity="0"
-                 HorizontalAlignment="Center"
-                 VerticalAlignment="Center"
-                 IsHitTestVisible="False"
-                 RenderTransformOrigin="0.5,0.5">
-            <Ellipse.RenderTransform>
-                <ScaleTransform x:Name="CenterLightScale" ScaleX="0.2" ScaleY="0.2" />
-            </Ellipse.RenderTransform>
-        </Ellipse>
+            <!-- Soft warm glow behind the pet when hovered -->
+            <Ellipse x:Name="HoverGlow" Width="150" Height="150" Opacity="0" IsHitTestVisible="False">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#55FFD27A" Offset="0" />
+                        <GradientStop Color="#22FFB070" Offset="0.5" />
+                        <GradientStop Color="#00FFB070" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
 
-        <Grid x:Name="PetVisual"
-      Width="146"
-      Height="178"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Center"
-      RenderTransformOrigin="0.5,0.5">
+            <Grid x:Name="PetVisual"
+                  Width="146"
+                  Height="178"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  RenderTransformOrigin="0.5,0.54"
+                  Cursor="Hand"
+                  MouseLeftButtonDown="Pet_MouseLeftButtonDown"
+                  MouseEnter="Pet_MouseEnter"
+                  MouseLeave="Pet_MouseLeave">
+                <Grid.LayoutTransform>
+                    <ScaleTransform x:Name="PetSize" ScaleX="0.8" ScaleY="0.8" />
+                </Grid.LayoutTransform>
+                <Grid.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="PetScale" />
+                        <RotateTransform x:Name="PetTilt" />
+                        <TranslateTransform x:Name="PetLift" />
+                    </TransformGroup>
+                </Grid.RenderTransform>
 
-    <Grid.LayoutTransform>
-        <ScaleTransform ScaleX="0.80"
-                        ScaleY="0.80"/>
-    </Grid.LayoutTransform>
-            <Grid.RenderTransform>
-                <TransformGroup>
-                    <ScaleTransform x:Name="PetScale" ScaleX="1" ScaleY="1" />
-                    <RotateTransform x:Name="PetTilt" Angle="0" />
-                </TransformGroup>
-            </Grid.RenderTransform>
-            <Image x:Name="PetImage"
-                   Source="Assets/MeditationPetTransparent.png"
-                   Stretch="Uniform"
-                   RenderOptions.BitmapScalingMode="HighQuality" />
-            <Canvas x:Name="EyesLayer" IsHitTestVisible="False">
-                <Ellipse Width="12" Height="11" Fill="#FFF8F2E8" Stroke="#99351A10" StrokeThickness="0.8"
-                         Canvas.Left="60" Canvas.Top="89" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                <Ellipse Width="12" Height="11" Fill="#FFF8F2E8" Stroke="#99351A10" StrokeThickness="0.8"
-                         Canvas.Left="72" Canvas.Top="89" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                <Ellipse x:Name="LeftPupil" Width="5" Height="5" Fill="#FF2A120C"
-                         Canvas.Left="64" Canvas.Top="92" HorizontalAlignment="Left" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" >
-                    <Ellipse.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform/>
-                            <SkewTransform/>
-                            <RotateTransform Angle="0"/>
-                            <TranslateTransform/>
-                        </TransformGroup>
-                    </Ellipse.RenderTransform>
-                </Ellipse>
-                <Ellipse x:Name="RightPupil" Width="5" Height="5" Fill="#FF2A120C"
-                         Canvas.Left="76" Canvas.Top="92" HorizontalAlignment="Left" VerticalAlignment="Center" />
-            </Canvas>
+                <Image x:Name="PetImage"
+                       Source="Assets/MeditationPetTransparent.png"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+
+                <!-- Open eyes over the sprite's closed eyes; fading them out reveals the closed eyes. -->
+                <Canvas x:Name="EyesLayer" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <ScaleTransform x:Name="EyeBlink" CenterX="72.5" CenterY="96.5" />
+                    </Canvas.RenderTransform>
+                    <Ellipse Width="10.5" Height="10" Fill="#FFFBF6EE" Stroke="#99351A10" StrokeThickness="0.7"
+                             Canvas.Left="62.2" Canvas.Top="91.5" />
+                    <Ellipse Width="10.5" Height="10" Fill="#FFFBF6EE" Stroke="#99351A10" StrokeThickness="0.7"
+                             Canvas.Left="72.3" Canvas.Top="91.5" />
+                    <Ellipse x:Name="LeftPupil" Width="4.6" Height="4.8" Fill="#FF2A120C"
+                             Canvas.Left="65.15" Canvas.Top="94.1">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform x:Name="LeftPupilShift" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse x:Name="RightPupil" Width="4.6" Height="4.8" Fill="#FF2A120C"
+                             Canvas.Left="75.25" Canvas.Top="94.1">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform x:Name="RightPupilShift" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <!-- tiny catch-lights -->
+                    <Ellipse Width="1.4" Height="1.4" Fill="#CCFFFFFF" Canvas.Left="66.2" Canvas.Top="94.6" IsHitTestVisible="False">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform X="{Binding X, ElementName=LeftPupilShift}" Y="{Binding Y, ElementName=LeftPupilShift}" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    <Ellipse Width="1.4" Height="1.4" Fill="#CCFFFFFF" Canvas.Left="76.3" Canvas.Top="94.6" IsHitTestVisible="False">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform X="{Binding X, ElementName=RightPupilShift}" Y="{Binding Y, ElementName=RightPupilShift}" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                </Canvas>
+            </Grid>
+
+            <!-- While meditating the pet is nearly invisible; this keeps a clickable target at the point of light. -->
+            <Ellipse x:Name="MeditationHitArea" Width="80" Height="80" Fill="#03FFFFFF" Cursor="Hand"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed"
+                     MouseLeftButtonDown="Pet_MouseLeftButtonDown" />
+
+            <!-- The point of light the pet becomes in meditation -->
+            <Ellipse x:Name="CenterLight" Width="16" Height="16" Opacity="0" IsHitTestVisible="False"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Margin="0,12,0,0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#FFFFFFFF" Offset="0" />
+                        <GradientStop Color="#FFFFF4C2" Offset="0.35" />
+                        <GradientStop Color="#88FFC060" Offset="0.7" />
+                        <GradientStop Color="#00FF9040" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.RenderTransform>
+                    <ScaleTransform x:Name="CenterLightScale" ScaleX="0.3" ScaleY="0.3" />
+                </Ellipse.RenderTransform>
+            </Ellipse>
         </Grid>
 
-        <Border x:Name="Bubble"
-                MinWidth="150"
-                MaxWidth="180"
-                Padding="6,4"
-                Background="#F8FFFFFF"
-                BorderBrush="#55A33B1D"
-                BorderThickness="1"
-                CornerRadius="8"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Opacity="0"
-            Margin="0,-160,0,0">
-            <TextBlock x:Name="BubbleText"
-                       Text="Hi!"
-                       Foreground="#FF3A1B12"
-                       FontSize="12"
-                       TextWrapping="Wrap"
-                       TextAlignment="Center" />
-        </Border>
+        <!-- Speech bubble -->
+        <StackPanel x:Name="BubbleHost"
+                    VerticalAlignment="Bottom"
+                    HorizontalAlignment="Center"
+                    Margin="0,0,0,176"
+                    Opacity="0"
+                    Visibility="Collapsed"
+                    RenderTransformOrigin="0.5,1">
+            <StackPanel.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="BubbleScale" />
+                    <TranslateTransform x:Name="BubbleShift" />
+                </TransformGroup>
+            </StackPanel.RenderTransform>
+            <Border x:Name="Bubble"
+                    MaxWidth="244"
+                    MinWidth="120"
+                    Padding="14,9"
+                    Background="{StaticResource CardBrush}"
+                    BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Effect="{StaticResource TinyShadow}"
+                    MouseLeftButtonUp="Bubble_MouseLeftButtonUp">
+                <StackPanel>
+                    <TextBlock x:Name="BubbleText"
+                               Text="Om Shanti."
+                               Foreground="{StaticResource InkBrush}"
+                               FontSize="13"
+                               LineHeight="19"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center" />
+                    <StackPanel x:Name="BubbleActions" Orientation="Horizontal" HorizontalAlignment="Center"
+                                Margin="0,9,0,1" Visibility="Collapsed">
+                        <Button x:Name="OfferBeginButton" Style="{StaticResource BubblePrimary}" Click="OfferBegin_Click" />
+                        <Button x:Name="OfferLaterButton" Style="{StaticResource BubbleSecondary}" Click="OfferLater_Click" />
+                        <Button x:Name="OfferSkipButton" Style="{StaticResource BubbleSecondary}" Click="OfferSkip_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Path Data="M0,0 L8,8 L16,0" Fill="{StaticResource CardBrush}" Stroke="{StaticResource LineBrush}" StrokeThickness="1"
+                  HorizontalAlignment="Center" Margin="0,-1.5,0,0" />
+        </StackPanel>
     </Grid>
 </Window>
